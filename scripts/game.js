@@ -2,6 +2,29 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');                    
 const keypad = document.getElementById('keypad');       
 
+// Web Audio requires an HTTP(S) origin; fall back to direct playback for file:// pages.
+const audioContext = location.protocol === 'file:' ? null : new AudioContext();
+const noteSounds = new Map();
+
+function getNoteSound(key) {
+    if (!noteSounds.has(key)) {
+        const audio = new Audio(`notes/${key}.mp3`);
+        audio.preload = 'auto';
+        if (audioContext) {
+            audioContext.createMediaElementSource(audio).connect(audioContext.destination);
+        }
+        noteSounds.set(key, audio);
+    }
+
+    return noteSounds.get(key);
+}
+
+function playNote(key) {
+    const audio = getNoteSound(key);
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+}
+
 const bpm = 160;                                         
 const sixteenthSeconds = 60 / bpm / 4;                  
 const stepsPerBar = 16;                                 
@@ -20,11 +43,15 @@ for (const chord of data) {
         }
 
         const keyBounds = pianoKey.getBoundingClientRect();
+        getNoteSound(chordNote.key); // Preload the sound for this key.
+
         notes.push({
             key: chordNote.key,
             duration: chordNote.duration,
             hand: chordNote.hand,
             step: chord.onBeat,
+            hitStep: chord.onBeat + visibleSteps,
+            played: false,
             x: keyBounds.left - canvasLeft,
             width: keyBounds.width,
             isBlack: pianoKey.classList.contains('blackKey')
@@ -32,7 +59,7 @@ for (const chord of data) {
     }
 }
 
-const startTime = performance.now();
+let startTime = null;
 
 function drawNotes(elapsedSteps) {          
     ctx.clearRect(0, 0, canvas.width, canvas.height);                            
@@ -63,13 +90,46 @@ function drawNotes(elapsedSteps) {
     }
 }
 
+function playDueNotes(elapsedSteps) {
+    for (const note of notes) {
+        if (!note.played && elapsedSteps >= note.hitStep) {
+            note.played = true;
+            playNote(note.key);
+        }
+    }
+}
+
 function render(now) {
     const elapsedSeconds = (now - startTime) / 1000;
     const elapsedSteps = elapsedSeconds / sixteenthSeconds;
 
+    playDueNotes(elapsedSteps);
     drawNotes(elapsedSteps);
 
     requestAnimationFrame(render);
 }
 
-requestAnimationFrame(render);
+function drawStartMessage() {
+    ctx.fillStyle = '#172b4d';
+    ctx.font = '32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Click or press any key to start', canvas.width / 2, canvas.height / 2);
+}
+
+function startGame() {
+    if (startTime !== null) {
+        return;
+    }
+
+    if (audioContext) {
+        audioContext.resume();
+    }
+    startTime = performance.now();
+    requestAnimationFrame(render);
+}
+
+window.addEventListener('pointerdown', startGame, { once: true });
+window.addEventListener('keydown', startGame, { once: true });
+
+drawStartMessage();
