@@ -2,7 +2,6 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');                    
 const keypad = document.getElementById('keypad');       
 
-// Web Audio requires an HTTP(S) origin; fall back to direct playback for file:// pages.
 const audioContext = location.protocol === 'file:' ? null : new AudioContext();
 const noteSounds = new Map();
 
@@ -29,7 +28,24 @@ const bpm = 160;
 const sixteenthSeconds = 60 / bpm / 4;                  
 const stepsPerBar = 16;                                 
 const visibleSteps = stepsPerBar * 2;                   
-const stepHeight = canvas.height / visibleSteps;        
+const stepHeight = canvas.height / visibleSteps;  
+
+const keyMap = {
+  'Q': 60,
+  '2': 61,
+  'W': 62,
+  '3': 63,
+  'E': 64,
+  'R': 65,
+  '5': 66,
+  'T': 67,
+  '6': 68,
+  'Y': 69,
+  '7': 70,
+  'U': 71,
+  'I': 72
+}
+
 
 let notes = [];
 
@@ -43,7 +59,7 @@ for (const chord of data) {
         }
 
         const keyBounds = pianoKey.getBoundingClientRect();
-        getNoteSound(chordNote.key); // Preload the sound for this key.
+        getNoteSound(chordNote.key);
 
         notes.push({
             key: chordNote.key,
@@ -133,3 +149,24 @@ window.addEventListener('pointerdown', startGame, { once: true });
 window.addEventListener('keydown', startGame, { once: true });
 
 drawStartMessage();
+
+document.addEventListener('keydown', function(e){
+    const pressedKey = e.key.toUpperCase();
+    const midiCode = keyMap[pressedKey];
+    if (midiCode === undefined) {
+        return;
+    }
+
+    const keyElement = keypad.querySelector(`[data-midi-code="${midiCode}"]`);
+    keyElement?.classList.add('active');
+});
+
+document.addEventListener('keyup', function(e){
+    const midiCode = keyMap[e.key.toUpperCase()];
+    if (midiCode === undefined) {
+        return;
+    }
+
+    const keyElement = keypad.querySelector(`[data-midi-code="${midiCode}"]`);
+    keyElement?.classList.remove('active');
+});
